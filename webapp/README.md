@@ -5,7 +5,7 @@ Static viewer of the X-lines saved in `xline_cache/` (and of their Delta Vz maps
 
 Nothing is computed in the browser: the app shows the X-lines already computed with `blxline/xlines.py`
 (only the main part of the line and the 3D position on the magnetopause are computed for display).
-To compute new X-lines, use `notebooks/07_interactive_xlines.ipynb`.
+To compute new X-lines, use `notebooks/interactive_xlines.ipynb`.
 
 | File | Purpose |
 |------|---------|
@@ -15,7 +15,7 @@ To compute new X-lines, use `notebooks/07_interactive_xlines.ipynb`.
 
 ## Updating the data
 
-After adding X-lines to `xline_cache/` (`calc.share()` in notebook 07), from the repo root:
+After adding X-lines to `xline_cache/` (`calc.share()` in `interactive_xlines.ipynb`), from the repo root:
 
 ```bash
 python tools/build_webapp_data.py --maps OUT/xline_cache_personal   # the maps are taken from personal caches

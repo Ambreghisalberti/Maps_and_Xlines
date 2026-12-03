@@ -5,7 +5,7 @@ import urllib.request
 
 ZENODO_RECORD = 'https://zenodo.org/api/records/20312678'
 ZENODO_FILES = {
-    # Map dataset of the paper (output of step 4, 1.1 GB): the input of 05_maps_and_xline and 07_interactive_xlines.
+    # Map dataset of the paper (output of step 4, 1.1 GB): the input of maps_and_xline and interactive_xlines.
     # Same file as BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl used for the paper.
     'BL_dataset_multisat_limited.pkl': 'md5:27f6513540dd78ac8dbd2fa342053790',
     # Full BL dataset (output of step 3, 19 GB).

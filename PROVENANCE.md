@@ -1,7 +1,7 @@
 # Provenance of every notebook cell
 Each code cell starts with a `# [from <notebook>, cell N]` line. Cells are copied verbatim, except for the replacements listed here.
 
-## 05_maps_and_xline.ipynb
+## maps_and_xline.ipynb
 - `Maps/FinalMapsPaper.ipynb` cell 0 (source md5 d19853b7) — imports (unused swapp imports removed)
     - `from swapp.make_plots.plot_maps import make_mp_grid, gaussian_filter_nan_datas, plot_color` → `from blxline.maps import make_mp_grid, gaussian_filter_nan_datas, plot_CLA_sector
 from blx` (×1)
@@ -39,7 +39,7 @@ from blx` (×1)
     - `f'/home/ghisalberti/komar_separators/` → `f'{MODEL_LINES}/` (×3)
     - `'/home/ghisalberti/Figures/comparison_models_jgr3.png'` → `f'{OUT}/figures/comparison_models_jgr3.png'` (×1)
 
-## 06_parametric_study.ipynb
+## parametric_study.ipynb
 - `Article3.ipynb` cell 0 (markdown)
 - `Article3.ipynb` cell 1 (source md5 a370b311)
 - `Article3.ipynb` cell 2 (source md5 552e1d1f)

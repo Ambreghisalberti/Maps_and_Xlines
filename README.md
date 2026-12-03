@@ -7,7 +7,7 @@ The input (the BL map dataset) is built by the companion repo
 [BoundaryLayerDetection](https://github.com/Ambreghisalberti/BoundaryLayerDetection) (steps 2–4), or downloaded from Zenodo.
 Both repos come from [Xlines_BL_maps](https://github.com/Ambreghisalberti/Xlines_BL_maps) (steps 2–7 together).
 
-This is a **first, verbatim extraction** of the code that produced the final results: the notebook cells of 05 and 06 are copied
+This is a **first, verbatim extraction** of the code that produced the final results: the notebook cells of `maps_and_xline` and `parametric_study` are copied
 unchanged from the original notebooks (see `PROVENANCE.md` for the origin of every cell and every change), and the
 functions come from the `swapp` and `UTime` packages (only the functions that are used). No cleaning has been done yet.
 
@@ -15,9 +15,9 @@ functions come from the `swapp` and `UTime` packages (only the functions that ar
 
 | Step | Notebook | Input | Output (under `OUT`) |
 |---|---|---|---|
-| 5 | `05_maps_and_xline.ipynb` | map dataset (step 4) | `xlines/DeltaVz_cla*_tilt*.pkl`, `xlines/DeltaVz_cla*.pkl`, paper figures |
-| 6 | `06_parametric_study.ipynb` | step 5 + model X-lines | rotation and shift rates (in the notebook) |
-| 7 | `07_interactive_xlines.ipynb` | map dataset (step 4) | Delta Vz maps and X-lines for any conditions, saved in `xline_cache/` and in your personal cache (new code, see below) |
+| 5 | `maps_and_xline.ipynb` | map dataset (step 4) | `xlines/DeltaVz_cla*_tilt*.pkl`, `xlines/DeltaVz_cla*.pkl`, paper figures |
+| 6 | `parametric_study.ipynb` | step 5 + model X-lines | rotation and shift rates (in the notebook) |
+| 7 | `interactive_xlines.ipynb` | map dataset (step 4) | Delta Vz maps and X-lines for any conditions, saved in `xline_cache/` and in your personal cache (new code, see below) |
 
 ## Where files are written
 
@@ -31,7 +31,7 @@ The datasets are published on Zenodo: [10.5281/zenodo.20312678](https://doi.org/
 `blxline.data.download(name, folder)` downloads a file and checks it.
 - `BL_dataset_multisat_limited.pkl` (1.1 GB): the map dataset **of the paper** (output of step 4; the same file as
   `BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl` used for the paper). Input of
-  `07_interactive_xlines.ipynb` (set `DOWNLOAD = True` there to download it into `OUT`). To run `05_maps_and_xline.ipynb`
+  `interactive_xlines.ipynb` (set `DOWNLOAD = True` there to download it into `OUT`). To run `maps_and_xline.ipynb`
   with it, save it in `OUT` as `BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl`.
 
 On kaa, `OUT` also contains a newer map dataset (`BL_data_for_maps_...pkl` in `OUT`), predicted with the final model on all
@@ -44,7 +44,7 @@ satellites (the paper dataset mixes several prediction models, see the PROVENANC
 ## Dependencies
 
 python 3.10, numpy, pandas, scipy, scikit-learn, scikit-image, matplotlib, `spok` (LaboratoryOfPlasmaPhysics/spok),
-ipywidgets and plotly (notebook 07). `pip install -r requirements.txt` (versions used on kaa).
+ipywidgets and plotly (`interactive_xlines.ipynb`). `pip install -r requirements.txt` (versions used on kaa).
 
 ## Running
 
@@ -56,7 +56,7 @@ Open the notebooks with the `space` kernel. `tools/` contains the scripts used t
 https://ambreghisalberti.github.io/Maps_and_Xlines/ : browse the saved X-lines and Delta Vz maps (2D and 3D, several
 lines on the same plot) without installing anything. See `webapp/README.md`.
 
-## Your own maps and X-lines (`07_interactive_xlines.ipynb`)
+## Your own maps and X-lines (`interactive_xlines.ipynb`)
 
 New code (`blxline/xlines.py`), not copied from the original notebooks: it chains the functions used for the paper, and with the
 paper parameters it gives the same X-lines (checked in the notebook, and for the 182 X-lines of the paper grid). Choose the IMF clock

@@ -35,6 +35,6 @@ Both were split from ~/BL_Xline_minimal (GitHub: Ambreghisalberti/Xlines_BL_maps
 
 ## Testing this repo
 - Input: symlink the reference map dataset into the test folder: `ln -s "$REF/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl" $TEST/`.
-- Compare: the 182 files of `xlines/` (`DeltaVz_cla*_tilt*.pkl`, `DeltaVz_cla*.pkl`) with `tools/compare.py`, and notebook 06 with `run_nb.py --track ... --dump` + `tools/compare_tracked.py` against `$REF/final_article3.pkl` (the tracked variables are listed in `$REF/run_final_chain.sh`).
-- Notebook 07 / `blxline/xlines.py`: the X-lines computed with the paper parameters must equal those of `xline_cache/` (checked in the notebook). Increase `XLINE_CODE_VERSION` if the computation changes on purpose.
+- Compare: the 182 files of `xlines/` (`DeltaVz_cla*_tilt*.pkl`, `DeltaVz_cla*.pkl`) with `tools/compare.py`, and `parametric_study.ipynb` with `run_nb.py --track ... --dump` + `tools/compare_tracked.py` against `$REF/final_article3.pkl` (the tracked variables are listed in `$REF/run_final_chain.sh`).
+- `interactive_xlines.ipynb` / `blxline/xlines.py`: the X-lines computed with the paper parameters must equal those of `xline_cache/` (checked in the notebook). Increase `XLINE_CODE_VERSION` if the computation changes on purpose.
 - A change in `blxline/maps.py` must also be checked in BoundaryLayerDetection (the file exists in both repos).

@@ -1,4 +1,4 @@
-"""Writes notebooks/07_interactive_xlines.ipynb (run from the repo root)."""
+"""Writes notebooks/interactive_xlines.ipynb (run from the repo root)."""
 import json
 
 cells = []
@@ -12,7 +12,7 @@ Build your own X-lines ($\Delta V_z = V_z - V_{z,MSH} = 0$ in the boundary layer
 $\Delta V_z$ maps they come from, for the conditions you choose: IMF clock angle, dipole tilt, or any other column of
 the dataset.
 
-The computation is the one used for the paper (`blxline/xlines.py`, same steps as `05_maps_and_xline.ipynb`).
+The computation is the one used for the paper (`blxline/xlines.py`, same steps as `maps_and_xline.ipynb`).
 
 **Saved results.** Two caches are searched before computing anything:
 - the **shared cache** (`xline_cache/` in the repo, on GitHub): X-lines already computed, among which the whole grid
@@ -256,7 +256,7 @@ md(r"""
 ## 5. Check: same results as the paper
 
 With the paper parameters, the dataset of Zenodo gives exactly the X-lines and maps of the paper
-(`DeltaVz_cla*_tilt*.pkl`, `05_maps_and_xline.ipynb`; checked for the 182 X-lines of the paper grid). This cell
+(`DeltaVz_cla*_tilt*.pkl`, `maps_and_xline.ipynb`; checked for the 182 X-lines of the paper grid). This cell
 recomputes one of them; it only runs where the paper files are available (kaa).
 """)
 code(r"""
@@ -286,5 +286,5 @@ nb = {'cells': cells, 'metadata': {'kernelspec': {'display_name': 'space/python3
                                    'language_info': {'name': 'python'}}, 'nbformat': 4, 'nbformat_minor': 5}
 for i, c in enumerate(nb['cells']):
     c['id'] = f'cell-{i}'
-json.dump(nb, open('notebooks/07_interactive_xlines.ipynb', 'w'), indent=1)
-print('wrote notebooks/07_interactive_xlines.ipynb', len(cells), 'cells')
+json.dump(nb, open('notebooks/interactive_xlines.ipynb', 'w'), indent=1)
+print('wrote notebooks/interactive_xlines.ipynb', len(cells), 'cells')

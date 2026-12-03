@@ -1,6 +1,6 @@
 [
  {
-  "file": "05_maps_and_xline.ipynb",
+  "file": "maps_and_xline.ipynb",
   "title": "Step 5 - BL maps and X-line",
   "intro": "Maps of dVz = Vz - Vz_MSH in the external BL (`uniform_depthonly_spectro > 0.83`), projected on the magnetopause, for a given IMF clock angle (gaussian weights, std 30°) and dipole tilt (std 10°): weighted KNN (`knn_weighted_feature_map`). The X-line is the dVz = 0 line where the flow diverges (`find_stagnation_line`, sigma=7).\n\nInput: output of step 4. Outputs: `{OUT}/xlines/DeltaVz_cla{cla}_tilt{tilt}.pkl` (169 files) and `{OUT}/xlines/DeltaVz_cla{cla}.pkl` (13 files), used by step 6, and the paper figures in `{OUT}/figures/`.\n\n`prepare_data`, `get_weights_gaussian` and `knn_weighted_feature_map` were defined in FinalMapsPaper cell 2 with the same code as in swapp; they are imported from `blxline.maps`.",
   "cells": [
@@ -204,7 +204,7 @@
   ]
  },
  {
-  "file": "06_parametric_study.ipynb",
+  "file": "parametric_study.ipynb",
   "title": "Step 6 - Parametric dependence of the X-line and comparison with the models",
   "intro": "Rotation rate of the X-line with the IMF clock angle and shift rate with the dipole tilt, for the BL X-line (step 5) and for the model X-lines (DXL: dominant X-line, MRL: maximum reconnection rate line).\n\nInputs: `{OUT}/xlines/DeltaVz_*.pkl` (step 5), `{MODEL_LINES}/DXL_cla_*_coa_75_tilt_*.pkl` and `{MODEL_LINES}/MRL_cla*_tilt*.pkl`.\n\nCopied from Article3.ipynb (cells 10 and 12, disabled with a docstring, are not copied).",
   "cells": [
