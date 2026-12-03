@@ -9,7 +9,9 @@ Both repos come from [Xlines_BL_maps](https://github.com/Ambreghisalberti/Xlines
 
 This is a **first, verbatim extraction** of the code that produced the final results: the notebook cells of `maps_and_xline` and `parametric_study` are copied
 unchanged from the original notebooks (see `PROVENANCE.md` for the origin of every cell and every change), and the
-functions come from the `swapp` and `UTime` packages (only the functions that are used). No cleaning has been done yet.
+functions come from the `swapp` and `UTime` packages (only the functions that are used). Cleaning has started: the
+functions defined in the notebooks were moved, unchanged, into `blxline/` (`xlines.py`: `keep_main_part`; `parametric.py`:
+rotation and shift rates; `interactive.py`: widgets of `interactive_xlines`), see the end of `PROVENANCE.md`.
 
 ## Pipeline
 

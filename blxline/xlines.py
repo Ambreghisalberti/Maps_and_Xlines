@@ -350,11 +350,9 @@ class XlineCalculator:
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# keep_main_part: copied verbatim from FinalMapsPaper.ipynb cell 632 (also used in notebooks maps_and_xline and parametric_study)
+# keep_main_part: copied verbatim from FinalMapsPaper.ipynb cell 632 (same code as Article3.ipynb cell 2).
+# Imported by the notebooks maps_and_xline and parametric_study.
 # ----------------------------------------------------------------------------------------------------------------
-from scipy.sparse import coo_matrix
-from scipy.sparse.csgraph import connected_components
-from scipy.spatial import cKDTree
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
