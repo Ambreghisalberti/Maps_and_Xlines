@@ -1,0 +1,481 @@
+[
+ {
+  "file": "05_maps_and_xline.ipynb",
+  "title": "Step 5 - BL maps and X-line",
+  "intro": "Maps of dVz = Vz - Vz_MSH in the external BL (`uniform_depthonly_spectro > 0.83`), projected on the magnetopause, for a given IMF clock angle (gaussian weights, std 30°) and dipole tilt (std 10°): weighted KNN (`knn_weighted_feature_map`). The X-line is the dVz = 0 line where the flow diverges (`find_stagnation_line`, sigma=7).\n\nInput: output of step 4. Outputs: `{OUT}/xlines/DeltaVz_cla{cla}_tilt{tilt}.pkl` (169 files) and `{OUT}/xlines/DeltaVz_cla{cla}.pkl` (13 files), used by step 6, and the paper figures in `{OUT}/figures/`.\n\n`prepare_data`, `get_weights_gaussian` and `knn_weighted_feature_map` were defined in FinalMapsPaper cell 2 with the same code as in swapp; they are imported from `blxline.maps`.",
+  "cells": [
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 0,
+    "why": "imports (unused swapp imports removed)",
+    "repl": [
+     [
+      "from swapp.make_plots.plot_maps import make_mp_grid, gaussian_filter_nan_datas, plot_colorbar_separate_axis, plot_colorbar_next_to_axis, get_map_whole_dataset, get_valid, plot_CLA_sector",
+      "from blxline.maps import make_mp_grid, gaussian_filter_nan_datas, plot_CLA_sector\nfrom blxline.maps import prepare_data, get_weights_gaussian, knn_weighted_feature_map",
+      1
+     ],
+     [
+      "from swapp.make_plots.plot_maps import reposition, maps_by_sectors, make_slice",
+      "from blxline.maps import reposition, make_slice",
+      1
+     ],
+     [
+      "from swapp.make_plots.plot_maps import find_stagnation_line",
+      "from blxline.maps import find_stagnation_line",
+      1
+     ]
+    ]
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 632,
+    "why": "keep_main_part (used by the JGR figure)"
+   },
+   {
+    "md": "## X-lines on the (clock angle, tilt) grid, used by step 6"
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 628,
+    "why": "DeltaVz_cla{cla}_tilt{tilt}.pkl",
+    "repl": [
+     [
+      "from swapp.make_plots.plot_maps import gaussian_filter_nan_1d",
+      "from blxline.maps import gaussian_filter_nan_1d",
+      1
+     ],
+     [
+      "'/home/ghisalberti/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      "f'{OUT}/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      1
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      1
+     ]
+    ]
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 629,
+    "why": "DeltaVz_cla{cla}.pkl",
+    "repl": [
+     [
+      "from swapp.make_plots.plot_maps import gaussian_filter_nan_1d",
+      "from blxline.maps import gaussian_filter_nan_1d",
+      1
+     ],
+     [
+      "'/home/ghisalberti/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      "f'{OUT}/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      1
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      1
+     ]
+    ]
+   },
+   {
+    "md": "## Paper figures: maps for several clock angles and tilts"
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 303,
+    "why": "X-lines for the figures (cells 303 -> 288 -> 286 -> 292 ran in this order)",
+    "repl": [
+     [
+      "'/home/ghisalberti/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      "f'{OUT}/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      1
+     ]
+    ]
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 288
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 286,
+    "repl": [
+     [
+      "'/home/ghisalberti/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      "f'{OUT}/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      1
+     ],
+     [
+      "'/home/ghisalberti/Figures/maps_clas_zoom1.png'",
+      "f'{OUT}/figures/maps_clas_zoom1.png'",
+      1
+     ],
+     [
+      "'/home/ghisalberti/Figures/maps_clas_zoom2.png'",
+      "f'{OUT}/figures/maps_clas_zoom2.png'",
+      1
+     ]
+    ]
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 292,
+    "repl": [
+     [
+      "'/home/ghisalberti/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      "f'{OUT}/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      1
+     ],
+     [
+      "'/home/ghisalberti/Figures/maps_tilts_zoom1.png'",
+      "f'{OUT}/figures/maps_tilts_zoom1.png'",
+      1
+     ],
+     [
+      "'/home/ghisalberti/Figures/maps_tilts_zoom2.png'",
+      "f'{OUT}/figures/maps_tilts_zoom2.png'",
+      1
+     ]
+    ]
+   },
+   {
+    "md": "## Paper figure: comparison of the BL X-line with the models"
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 630,
+    "why": "comparison_models_jgr3.png, first pass: run=1 needs the maps computed by a previous pass, so set to 0 here",
+    "repl": [
+     [
+      "from swapp.make_plots.plot_maps import gaussian_filter_nan_1d",
+      "from blxline.maps import gaussian_filter_nan_1d",
+      1
+     ],
+     [
+      "'/home/ghisalberti/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      "f'{OUT}/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      1
+     ],
+     [
+      "run = 1",
+      "run = 0",
+      1
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      3
+     ],
+     [
+      "'/home/ghisalberti/Figures/comparison_models_jgr3.png'",
+      "f'{OUT}/figures/comparison_models_jgr3.png'",
+      1
+     ]
+    ]
+   },
+   {
+    "src": "Maps/FinalMapsPaper.ipynb",
+    "cell": 630,
+    "why": "comparison_models_jgr3.png, second pass (run=1, verbatim): reuses the maps of the first pass with a common colour scale, as in the paper figure",
+    "repl": [
+     [
+      "from swapp.make_plots.plot_maps import gaussian_filter_nan_1d",
+      "from blxline.maps import gaussian_filter_nan_1d",
+      1
+     ],
+     [
+      "'/home/ghisalberti/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      "f'{OUT}/BL_data_for_maps_without_cusps_withoutNp<3_all_sat_1min_2025-05-06.pkl'",
+      1
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      3
+     ],
+     [
+      "'/home/ghisalberti/Figures/comparison_models_jgr3.png'",
+      "f'{OUT}/figures/comparison_models_jgr3.png'",
+      1
+     ]
+    ]
+   }
+  ]
+ },
+ {
+  "file": "06_parametric_study.ipynb",
+  "title": "Step 6 - Parametric dependence of the X-line and comparison with the models",
+  "intro": "Rotation rate of the X-line with the IMF clock angle and shift rate with the dipole tilt, for the BL X-line (step 5) and for the model X-lines (DXL: dominant X-line, MRL: maximum reconnection rate line).\n\nInputs: `{OUT}/xlines/DeltaVz_*.pkl` (step 5), `{MODEL_LINES}/DXL_cla_*_coa_75_tilt_*.pkl` and `{MODEL_LINES}/MRL_cla*_tilt*.pkl`.\n\nCopied from Article3.ipynb (cells 10 and 12, disabled with a docstring, are not copied).",
+  "cells": [
+   {
+    "src": "Article3.ipynb",
+    "cell": 0
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 1
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 2
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 3
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 4
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 5,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 6,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 7,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 8
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 9,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 11
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 13
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 14
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 15
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 16
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 17,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 18
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 19,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 20,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 21
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 22,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 23
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 24
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 25
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 26
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 27,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 28,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 29,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 30
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 31
+   },
+   {
+    "src": "Article3.ipynb",
+    "cell": 32,
+    "repl": [
+     [
+      "f'/home/ghisalberti/komar_separators/DeltaVz_cla",
+      "f'{OUT}/xlines/DeltaVz_cla",
+      "opt"
+     ],
+     [
+      "f'/home/ghisalberti/komar_separators/",
+      "f'{MODEL_LINES}/",
+      "opt"
+     ]
+    ]
+   }
+  ]
+ }
+]
