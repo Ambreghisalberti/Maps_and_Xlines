@@ -174,8 +174,42 @@ def make_CLA_slice(df, feature, min_cla, max_cla):
     return temp
 
 
+def cone_to_bx_angle(coa):
+    """Angle between B and the +x axis (radians, in [0, pi]) from the cone angle (radians).
+
+    Why it is needed: in our convention the cone angle is COA = arctan(sqrt(By^2+Bz^2)/Bx), so it lies in
+    [-pi/2, pi/2] with the sign of Bx. Two directions close in space can then have very different COA, and the reverse:
+      - +pi/2 and -pi/2 (Bx = 0, on either side) are almost the same direction, but differ by pi in COA;
+      - +0 (B along +x) and -0 (B along -x) are opposite directions, but have the same COA.
+    A slice must take similar directions of B, so neither a plain difference of COA (wrong at +-pi/2) nor a wrap
+    with a period of pi (makes +0 and -0 neighbours) is right.
+    The angle between B and +x, COA mod pi (COA if Bx > 0, COA + pi if Bx < 0), maps +-pi/2 to pi/2, +0 to 0 and
+    -0 to pi: the distance between two directions is then a plain difference, with no wrap-around.
+
+    coa: cone angle(s) in radians (scalar or array). Returns an array of the same shape, in [0, pi].
+    """
+    return np.asarray(coa) % np.pi
+
+
+def make_COA_slice(df, feature, min_coa, max_coa):
+    """Points whose cone angle is in [min_coa, max_coa[ (cone-angle convention, radians), as directions: an interval
+    crossing +-pi/2 (e.g. [80, 100] deg = [-100, -80] deg) takes both sides of Bx = 0. An interval crossing 0 joins
+    opposite directions (B along +x and -x) and is refused."""
+    # compared as the angle between B and +x (see cone_to_bx_angle): no wrap-around, so a plain interval
+    low = cone_to_bx_angle(min_coa)
+    high = low + (max_coa - min_coa)
+    if high > np.pi + 1e-12:
+        raise ValueError(f'cone angle slice [{np.degrees(min_coa):.1f}, {np.degrees(max_coa):.1f}] deg crosses 0, '
+                         'which joins opposite directions (B along +x and -x)')
+    theta = cone_to_bx_angle(df[feature].values)
+    return df[np.logical_and(theta >= low, theta < high)]
+
+
 def make_slice(df, feature, min_val, max_val):
-    if 'CLA' in feature or 'COA' in feature:
+    if 'COA' in feature:
+        # before: treated as the clock angle (wrap at +-pi), which never wraps the cone angle (in [-pi/2, pi/2])
+        return make_COA_slice(df, feature, min_val, max_val)
+    if 'CLA' in feature:
         return make_CLA_slice(df, feature, min_val, max_val)
     else:
         return df[np.logical_and(min_val < df[feature].values, df[feature].values < max_val)]
@@ -285,9 +319,11 @@ def knn_weighted_feature_map(
         k_neighbors=2000,
         eps=1e-6, **kwargs):
     # Sample weight = inverse density
+    # Normalize for numerical stability (should be already done, but just in case).
+    # Not in place: with pandas >= 3 (copy-on-write) .values of a column is read-only (before: the division changed
+    # the column of BL itself, which is not used afterwards, so the result is the same).
     sample_weights = BL[weights_feature].values
-    # Normalize for numerical stability (should be already done, but just in case)
-    sample_weights /= np.mean(sample_weights)
+    sample_weights = sample_weights / np.mean(sample_weights)
 
     # KNN
     X = BL[['normalized_X', 'normalized_Y', 'normalized_Z']].values.astype(np.float32)
@@ -318,6 +354,17 @@ def knn_weighted_feature_map(
 
 
 def get_weights_gaussian(df, list_conditions):
+    """Copy of df with a column 'weights': product, over the conditions, of a gaussian of the distance to the centre.
+
+    list_conditions: list of (column, center, std). Angles (omni_CLA, omni_COA, tilt) in radians.
+        The weight is exp(-d^2 / (2 std^2)), with d the distance to `center`, and 0 where |d| >= std: `std` is both
+        the standard deviation of the gaussian and the half-width of the slice.
+        - omni_CLA: d is taken modulo 2 pi, in [-pi, pi[, because the clock angle is periodic (-180 and 180 deg are
+          the same direction).
+        - omni_COA: d is a difference of angles between B and +x (cone_to_bx_angle), so that the slice takes similar
+          directions of B.
+    The weights are normalised to a sum of 1 (NaN ignored).
+    """
     weights = np.ones(len(df))
 
     for feature, center, std in list_conditions:
@@ -326,11 +373,17 @@ def get_weights_gaussian(df, list_conditions):
             weights *= np.exp(-(clas - center) ** 2 / (2 * std ** 2))
             weights[abs(clas - center) >= std] = 0
         elif feature == 'omni_COA':
-            coas = (df.omni_COA.values - center + np.pi / 2) % np.pi - np.pi / 2 + center
-            weights *= np.exp(-(coas - center) ** 2 / (2 * std ** 2))
-            weights[abs(coas - center) >= std] = 0
+            # angle between B and +x, without wrap-around (before: wrap with a period of pi, which made +0 and -0,
+            # opposite directions, neighbours); `center` is given as a cone angle. Its plain difference is the
+            # distance between directions, so the gaussian and the cut at `std` take similar directions of B
+            # (see cone_to_bx_angle)
+            thetas = cone_to_bx_angle(df.omni_COA.values)
+            theta_center = cone_to_bx_angle(center)
+            weights *= np.exp(-(thetas - theta_center) ** 2 / (2 * std ** 2))
+            weights[abs(thetas - theta_center) >= std] = 0
         else:
-            weights *= np.exp(-(df[feature].values - center) ** 2 / std)
+            # gaussian of standard deviation std, as for the angles (before: exp(-(x - center)**2 / std), an error)
+            weights *= np.exp(-(df[feature].values - center) ** 2 / (2 * std ** 2))
             weights[abs(df[feature].values - center) >= std] = 0
 
     weights = weights / np.nansum(weights).item()

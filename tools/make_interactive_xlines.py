@@ -48,9 +48,9 @@ dataset are kept apart.
 """)
 code(r"""
 import numpy as np
-import pandas as pd
 import matplotlib.pyplot as plt
-from blxline.xlines import XlineCalculator, plot_xline, plot_xlines_3d, describe, PAPER_PARAMETERS
+from blxline.xlines import (XlineCalculator, plot_xlines_2d, plot_xlines_3d, load_sorted_by_condition,
+                            colors_by_condition, describe_conditions, check_same_as_paper)
 from blxline.data import download
 
 DOWNLOAD = False  # True: download the dataset from Zenodo if it is not in OUT (1.1 GB)
@@ -70,7 +70,8 @@ md(r"""
 **Conditions**
 - **CLA**: IMF clock angle (deg) and the width of the selection. Points are weighted by a gaussian of their distance
   to the chosen value and removed beyond the width (`get_weights_gaussian`).
-- **tilt**: dipole tilt (deg), same principle. Untick it to use all tilts.
+- **tilt**: dipole tilt (deg), same principle. Untick **select on tilt** to take all the tilts together (no
+  selection on tilt; the paper used K = 2000 for these clock-angle-only maps, which have more points).
 - **extra condition**: any other column of the dataset (e.g. `omni_COA`), with its centre and width (in the column's
   unit, degrees for angles). Leave the column empty to skip it.
 
@@ -111,16 +112,16 @@ saved
 """)
 code(r"""
 # Choose the rows of the table above to overlay. Here: CLA 150° for all the tilts of the paper grid.
-rows = saved[saved.conditions.str.startswith('omni_CLA=150±30°, tilt=')]
+WITH_ALL_TILTS = True  # also show the X-line of CLA 150° with all the tilts together (no selection on tilt), in black
+rows = saved[saved.conditions.str.startswith('omni_CLA=150±30°, tilt=') |
+             (WITH_ALL_TILTS & (saved.conditions == 'omni_CLA=150±30°, all tilts'))]
 if len(rows) == 0:
     print('No saved result selected.')
 else:
-    results = [calc.load(key) for key in rows.key]
-    results.sort(key=lambda r: [c[1] for c in r['conditions'] if c[0] == 'tilt'] or [0])
-    fig, ax = plt.subplots(figsize=(7, 7))
-    for res, color in zip(results, plt.cm.coolwarm(np.linspace(0, 1, len(results)))):
-        plot_xline(res, ax=ax, show_map=False, line_color=color, label=describe(res).split(' |')[0], lw=2)
-    ax.legend(fontsize=7, loc='upper left', bbox_to_anchor=(1, 1))
+    results = load_sorted_by_condition(calc, rows.key, 'tilt')  # all tilts first, then by tilt
+    fig, ax = plot_xlines_2d(results, colors_by_condition(results, 'tilt', plt.cm.coolwarm),  # tilt: blue (<0) to red
+                             [describe_conditions(res['conditions']) for res in results],
+                             lw=2, legend_kwargs=dict(fontsize=7, loc='upper left', bbox_to_anchor=(1, 1)))
     plt.show()
 """)
 md(r"""
@@ -128,19 +129,22 @@ md(r"""
 
 `calc.get(conditions, **parameters)` returns the result, from the caches if it is saved. Conditions are
 `(column, centre, width)`, angles in degrees. Add `with_map=True` to get the $\Delta V_z$ map too.
-Below: X-lines for one tilt and several clock angles, and their 3D view.
+Below: X-lines for one tilt (or all tilts together with `TILT = None`) and several clock angles, and their 3D view.
 """)
 code(r"""
-fig, ax = plt.subplots(figsize=(7, 7))
 clas = [120, 150, 180]
+TILT = 0  # centre of the tilt slice (deg, width 10°); None: no selection on tilt (all tilts together)
+# Paper: K = 1000 for the (clock angle, tilt) slices, 2000 for the clock-angle-only slices, which have more points
+conditions_tilt = [] if TILT is None else [('tilt', TILT, 10)]
+k_neighbors = 2000 if TILT is None else 1000
 results = []
-for cla, color in zip(clas, plt.cm.plasma(np.linspace(0, 0.8, len(clas)))):
-    res = calc.get([('omni_CLA', cla, 30), ('tilt', 0, 10)], k_neighbors=1000, max_distance_barycenter=1.5,
+for cla in clas:
+    res = calc.get([('omni_CLA', cla, 30)] + conditions_tilt, k_neighbors=k_neighbors, max_distance_barycenter=1.5,
                    median_distance=3, sigma_map=7, sigma_line=1)
     results.append(res)
-    plot_xline(res, ax=ax, show_map=False, line_color=color,
-               label=f'CLA {cla}° ' + (f"({res['saved_in']} cache)" if res['from_cache'] else '(computed)'))
-ax.legend()
+labels = [f'CLA {cla}° ' + (f"({res['saved_in']} cache)" if res['from_cache'] else '(computed)')
+          for cla, res in zip(clas, results)]
+fig, ax = plot_xlines_2d(results, plt.cm.plasma(np.linspace(0, 0.8, len(clas))), labels, lw=3, legend_kwargs={})
 plt.show()
 """)
 code(r"""
@@ -156,13 +160,7 @@ recomputes one of them; it only runs where the paper files are available (kaa).
 code(r"""
 reference = f'{MODEL_LINES}/DeltaVz_cla150_tilt0.pkl'
 if os.path.exists(reference) and calc.has_dataset:
-    p = {k: PAPER_PARAMETERS[k] for k in ['k_neighbors', 'max_distance_barycenter', 'median_distance', 'N_grid', 'sigma_map', 'sigma_line']}
-    res = calc.get([('omni_CLA', 150, 30), ('tilt', 0, 10)], with_map=True, recompute=True, **p)
-    ref = pd.read_pickle(reference)
-    print('same X-line as the paper:', np.array_equal(res['Yxline'], np.asarray(ref['Yxline'], float)) and
-          np.array_equal(res['Zxline'], np.asarray(ref['Zxline'], float)))
-    print('max |difference| of the Delta Vz map:', np.nanmax(abs(res['DeltaVz'] - ref['DeltaVz'])),
-          '| same NaN pattern:', np.array_equal(np.isnan(res['DeltaVz']), np.isnan(ref['DeltaVz'])))
+    res, ref = check_same_as_paper(calc, reference, [('omni_CLA', 150, 30), ('tilt', 0, 10)])
 else:
     print('Paper files or dataset not available here: check skipped.')
 """)

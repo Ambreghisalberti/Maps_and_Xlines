@@ -11,7 +11,10 @@ This is a **first, verbatim extraction** of the code that produced the final res
 unchanged from the original notebooks (see `PROVENANCE.md` for the origin of every cell and every change), and the
 functions come from the `swapp` and `UTime` packages (only the functions that are used). Cleaning has started: the
 functions defined in the notebooks were moved, unchanged, into `blxline/` (`xlines.py`: `keep_main_part`; `parametric.py`:
-rotation and shift rates; `interactive.py`: widgets of `interactive_xlines`), see the end of `PROVENANCE.md`.
+rotation and shift rates; `interactive.py`: widgets of `interactive_xlines`), and the code of the cells of the three notebooks
+into functions (`xlines.py`: computation of the maps and X-lines, plots of `interactive_xlines`; `parametric.py`: reading the
+X-lines and rates on the (clock angle, tilt) grid; `xline_figures.py`: figures of `maps_and_xline` and `parametric_study`),
+see the end of `PROVENANCE.md`.
 
 ## Pipeline
 
@@ -51,7 +54,7 @@ ipywidgets and plotly (`interactive_xlines.ipynb`). `pip install -r requirements
 ## Running
 
 Open the notebooks with the `space` kernel. `tools/` contains the scripts used to build the notebooks from the original ones
-(`build_notebooks.py`, `spec.json`, `make_nb07.py`) and to check that they give the same results (`run_nb.py`, `compare.py`).
+(`build_notebooks.py`, `spec.json`, `make_interactive_xlines.py`) and to check that they give the same results (`run_nb.py`, `compare.py`).
 
 ## Web app
 

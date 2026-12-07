@@ -28,10 +28,10 @@ import time
 import numpy as np
 import pandas as pd
 
-from blxline.maps import (prepare_data, get_weights_gaussian, knn_weighted_feature_map, make_mp_grid,
-                          find_stagnation_line, gaussian_filter_nan_1d)
+from blxline.maps import (prepare_data, get_weights_gaussian, cone_to_bx_angle, knn_weighted_feature_map,
+                          make_mp_grid, find_stagnation_line, gaussian_filter_nan_1d)
 
-XLINE_CODE_VERSION = 2
+XLINE_CODE_VERSION = 3  # 3: gaussian weights of the non-angle columns (tilt) fixed in get_weights_gaussian
 
 # Shared cache shipped with the repo
 SHARED_CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'xline_cache')
@@ -111,20 +111,61 @@ def yz_grid(N_grid=100):
     return np.meshgrid(np.linspace(-15, 15, 2 * N_grid), np.linspace(-15, 15, N_grid))
 
 
+def select_slice(df, conditions):
+    """Points of the slice defined by `conditions` (angles in radians, as for get_weights_gaussian), with their
+    gaussian weights normalised to a sum of 1. Points with a weight of 0 (beyond the width) are removed."""
+    df2 = get_weights_gaussian(df, conditions)
+    df2['weights'] = df2.weights.values / np.nansum(df2.weights.values)
+    return df2[df2.weights.values > 0]
+
+
+def wrap_cla_around(clas, center):
+    """Clock angles (radians) brought within +-pi of `center` (radians), e.g. 170 deg and -170 deg around 180 deg give
+    170 deg and 190 deg. Needed because the clock angle is periodic: without it, a slice centred on 180 deg would
+    have its angles on both ends of [-180, 180] deg, and their mean or min/max would be meaningless.
+    Same operation as for omni_CLA in blxline.maps.get_weights_gaussian."""
+    return (clas - center + np.pi) % (2 * np.pi) - np.pi + center
+
+
+def slice_mean(temp, column, center=None):
+    """Weighted mean of `column` over a slice (output of select_slice): the real centre of the slice, which can
+    differ from the centre asked for (the data are not uniformly distributed inside the slice).
+    - clock angle (omni_CLA): give `center` (radians, the centre of the slice); the angles are first brought within
+      +-pi of it (wrap_cla_around), as the clock angle is periodic.
+    - cone angle (omni_COA): averaged as the angle between B and +x (cone_to_bx_angle, no wrap-around), then given
+      back as a cone angle (in [-pi/2, pi/2]). `center` is not needed. A plain mean of the cone angles would be
+      wrong for a slice around +-90 deg (Bx = 0), where +89 and -89 deg are close directions but average to 0.
+    - other columns (e.g. tilt): plain weighted mean, `center` is not used.
+    """
+    values = temp[column].values
+    weights = temp.weights.values
+    if column == 'omni_CLA':
+        if center is None:
+            raise ValueError(f'slice_mean of {column}: give the centre of the slice (center=...)')
+        values = wrap_cla_around(values, center)
+    elif column == 'omni_COA':
+        mean_theta = np.sum(cone_to_bx_angle(values) * weights) / np.sum(weights).item()
+        return mean_theta if mean_theta <= np.pi / 2 else mean_theta - np.pi
+    return np.sum(values * weights) / np.sum(weights).item()
+
+
 def compute_xline(df, conditions, k_neighbors=1000, max_distance_barycenter=1.5, median_distance=3, N_grid=100,
-                  sigma_map=7, sigma_line=1):
+                  sigma_map=7, sigma_line=1, degrees=True, grid=None):
     """Delta Vz map and X-line for the given conditions (same steps as FinalMapsPaper cells 628/629).
 
-    conditions: list of (column, centre, width). Angles (omni_CLA, omni_COA, tilt) in degrees.
-        Example: [('omni_CLA', 150, 30), ('tilt', 0, 10)].
+    conditions: list of (column, centre, width). Angles (omni_CLA, omni_COA, tilt) in degrees, or in radians
+        with degrees=False. Example: [('omni_CLA', 150, 30), ('tilt', 0, 10)].
         Points are weighted by a gaussian of the distance to the centre, and removed beyond `width`
         (see blxline.maps.get_weights_gaussian).
+    k_neighbors: number of neighbours used for each grid point of the map (paper: 2000 for clock angle slices
+        only, 1000 for clock angle and tilt slices).
+    sigma_map: smoothing of the map before looking for its Delta Vz = 0 contour; sigma_line: smoothing of Z along
+        the line (0: none).
+    grid: (Xmp, Ymp, Zmp) of make_mp_grid(N_grid, coord='cartesian'); computed (or read from the cache) if None.
     Returns a dict with DeltaVz (N_grid x 2N_grid map), Yxline, Zxline and the number of points used.
     """
-    Xmp, Ymp, Zmp = mp_grid(N_grid)
-    df2 = get_weights_gaussian(df, _to_internal(conditions))
-    df2['weights'] = df2.weights.values / np.nansum(df2.weights.values)
-    temp = df2[df2.weights.values > 0]
+    Xmp, Ymp, Zmp = mp_grid(N_grid) if grid is None else grid
+    temp = select_slice(df, _to_internal(conditions) if degrees else conditions)
     mapped_feature, valid = knn_weighted_feature_map(temp, 'dVz', 'weights',
                                                      np.array([Xmp.flatten(), Ymp.flatten(), Zmp.flatten()]).T,
                                                      k_neighbors=k_neighbors,
@@ -138,6 +179,103 @@ def compute_xline(df, conditions, k_neighbors=1000, max_distance_barycenter=1.5,
     z_measure = gaussian_filter_nan_1d(np.asarray(z_measure, dtype=float), sigma_line)
     return {'DeltaVz': mapped_feature.reshape(Xmp.shape), 'Yxline': np.asarray(y_measure, dtype=float),
             'Zxline': np.asarray(z_measure, dtype=float), 'n_points': int(len(temp))}
+
+
+# ----------------------------------------------------------------------------------------------------------------
+# X-lines of the paper (maps_and_xline.ipynb). Angles of the slices: in degrees for the grids saved for step 6
+# (as in FinalMapsPaper cells 628/629), in radians for the figures (as in cells 303/286/292).
+# ----------------------------------------------------------------------------------------------------------------
+# Grid of the X-lines saved for the parametric study (step 6), in degrees, as in the paper (FinalMapsPaper cells
+# 628/629): clock angles from 120 to 180 deg (southward IMF), tilts from -30 to 30 deg, every 5 deg.
+CLA_GRID_DEG = [120, 125, 130, 135, 140, 145, 150, 155, 160, 165, 170, 175, 180]
+TILT_GRID_DEG = [-30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30]
+
+
+def xline_record(res, **slice_description):
+    """Content of a saved X-line file (DeltaVz_cla*.pkl, DeltaVz_cla*_tilt*.pkl), read by parametric_study.ipynb.
+
+    res: output of compute_xline. slice_description: centres and widths of the slice, in the order of the keys of
+    the file (CLA and tilt in degrees, std_CLA and std_tilt in radians, as in the files of the paper).
+    Yxline is saved as a list (as in the original files), Zxline as an array.
+    """
+    return {**slice_description, 'DeltaVz': res['DeltaVz'], 'Yxline': list(res['Yxline']), 'Zxline': res['Zxline']}
+
+
+def save_cla_xlines(df, grid, out_dir, *, clas_deg, std_cla_deg, k_neighbors):
+    """Delta Vz map and X-line of each clock angle slice (no tilt slice), saved to {out_dir}/DeltaVz_cla{cla}.pkl
+    (FinalMapsPaper cell 629).
+
+    df: map dataset (prepare_data). grid: (Xmp, Ymp, Zmp) of make_mp_grid(N_grid=100, coord='cartesian').
+    clas_deg: centres of the slices (degrees); std_cla_deg: width of the slices (degrees).
+    k_neighbors: number of neighbours of each grid point. Paper: 2000 (FinalMapsPaper cell 629). These slices have
+        no tilt condition, so they contain more points than the clock angle and tilt slices (1000, cell 628).
+    The other parameters of compute_xline keep their default (paper) values.
+    """
+    std_cla = std_cla_deg/180*np.pi  # radians, saved in the file
+    for cla in clas_deg:
+        res = compute_xline(df, [('omni_CLA', cla, std_cla_deg)], k_neighbors=k_neighbors, grid=grid)
+        results = xline_record(res, CLA=cla, std_CLA=std_cla)
+        pd.to_pickle(results, f'{out_dir}/DeltaVz_cla{cla}.pkl')
+        print(f'Done for CLA={cla}°')
+
+
+def save_cla_tilt_xlines(df, grid, out_dir, *, clas_deg, tilts_deg, std_cla_deg, std_tilt_deg, k_neighbors):
+    """Delta Vz map and X-line of each (clock angle, dipole tilt) slice, saved to
+    {out_dir}/DeltaVz_cla{cla}_tilt{tilt}.pkl (FinalMapsPaper cell 628). Inputs of parametric_study.ipynb.
+
+    clas_deg, tilts_deg: centres of the slices (degrees); std_cla_deg, std_tilt_deg: widths (degrees).
+    k_neighbors: number of neighbours of each grid point (paper: 1000).
+    Other arguments as in save_cla_xlines.
+    """
+    std_cla = std_cla_deg/180*np.pi  # radians, saved in the file
+    std_tilt = std_tilt_deg*np.pi/180  # radians, saved in the file
+    for cla in clas_deg:
+        for tilt in tilts_deg:
+            res = compute_xline(df, [('omni_CLA', cla, std_cla_deg), ('tilt', tilt, std_tilt_deg)],
+                                k_neighbors=k_neighbors, grid=grid)
+            results = xline_record(res, CLA=cla, std_CLA=std_cla, tilt=tilt, std_tilt=std_tilt)
+            pd.to_pickle(results, f'{out_dir}/DeltaVz_cla{cla}_tilt{tilt}.pkl')
+            print(f'Done for CLA={cla}° and tilt={tilt}°')
+
+
+def xlines_and_slice_means(df, slices, mean_column, *, k_neighbors, grid):
+    """X-line of each slice, and the weighted mean of `mean_column` in it (FinalMapsPaper cell 303).
+
+    slices: list of conditions (list of (column, centre, width), angles in RADIANS), one per slice.
+    mean_column: column averaged (slice_mean), e.g. 'omni_CLA' or 'tilt'; its centre in the conditions is used to
+        bring the clock angles within +-pi of it. The mean is the real centre of the slice, shown in the legends.
+    k_neighbors: number of neighbours (paper: 2000 for clock angle slices only, 1000 with a tilt condition).
+    Returns three lists (one value per slice): Y of the X-lines, Z of the X-lines (Re), means (radians).
+    """
+    ys, zs, means = [], [], []
+    for conditions in slices:
+        res = compute_xline(df, conditions, k_neighbors=k_neighbors, degrees=False, grid=grid)
+        ys += [res['Yxline']]
+        zs += [res['Zxline']]
+        center = [centre for column, centre, _ in conditions if column == mean_column][0]
+        means += [slice_mean(select_slice(df, conditions), mean_column, center=center)]
+    return ys, zs, means
+
+
+def xlines_on_cla_tilt_table(df, grid, *, clas_deg, tilts_deg, std_cla_deg, std_tilt_deg, k_neighbors, sigma_line):
+    """Delta Vz maps and X-lines of a table of (clock angle, tilt) slices (comparison with the models, FinalMapsPaper
+    cell 630).
+
+    clas_deg, tilts_deg: centres of the slices (degrees); std_cla_deg, std_tilt_deg: widths (degrees).
+    k_neighbors, sigma_line: as in compute_xline (paper figure: 1000 and 0, the line being smoothed only for the
+        figure, after keep_main_part, see blxline.xline_figures.bl_xline_to_plot).
+    Returns ys, zs, maps: lists indexed [i_cla][j_tilt] of the Y and Z of the X-lines (Re) and of the Delta Vz maps
+    (not smoothed, km/s).
+    """
+    ys, zs, maps = [[] for _ in clas_deg], [[] for _ in clas_deg], [[] for _ in clas_deg]
+    for tilt in tilts_deg:
+        for i, cla in enumerate(clas_deg):
+            res = compute_xline(df, [('omni_CLA', cla, std_cla_deg), ('tilt', tilt, std_tilt_deg)],
+                                k_neighbors=k_neighbors, sigma_line=sigma_line, grid=grid)
+            maps[i] += [res['DeltaVz']]
+            ys[i] += [res['Yxline']]
+            zs[i] += [res['Zxline']]
+    return ys, zs, maps
 
 
 # ----------------------------------------------------------------------------------------------------------------
@@ -451,6 +589,59 @@ def plot_xline(res, ax=None, smoothing=3, main_part_only=True, max_gap=2., vmax=
     return ax
 
 
+def plot_xlines_2d(results, colors, labels, *, lw, legend_kwargs):
+    """Several X-lines (results of XlineCalculator.get / load) on the same (Y, Z) plot, without their maps
+    (interactive_xlines.ipynb, sections 3 and 4). colors, labels: one per result. lw: line width (plot_xline).
+    legend_kwargs: arguments of ax.legend (e.g. outside the axes when the labels are long). Returns fig, ax."""
+    import matplotlib.pyplot as plt
+    fig, ax = plt.subplots(figsize=(7, 7))
+    for res, color, label in zip(results, colors, labels):
+        plot_xline(res, ax=ax, show_map=False, line_color=color, label=label, lw=lw)
+    ax.legend(**legend_kwargs)
+    return fig, ax
+
+
+def condition_centre(res, column):
+    """Centre of the condition of a result on `column`, or None if the result has no condition on it, i.e. all the
+    values of the column were taken together (e.g. all tilts)."""
+    centres = [c[1] for c in res['conditions'] if c[0] == column]
+    return centres[0] if centres else None
+
+
+def load_sorted_by_condition(calc, keys, column):
+    """Saved results of these cache keys (calc.load), sorted by the centre of their condition on `column` (e.g.
+    'tilt': the colours of a colour map then follow the tilt).
+    Results without a condition on `column` take all its values together (e.g. all tilts), so they have no place in
+    this order: they are put first (before: sorted as if their centre was 0, among the slices around 0)."""
+    results = [calc.load(key) for key in keys]
+    results.sort(key=lambda r: (condition_centre(r, column) is not None, condition_centre(r, column) or 0))
+    return results
+
+
+def colors_by_condition(results, column, cmap, color_without='black'):
+    """One colour per result: from the colour map `cmap` (evenly spaced, in the order of `results`) for the results
+    with a condition on `column`, and `color_without` for those without (all the values of the column together),
+    so that they stand out from the slices."""
+    with_condition = [condition_centre(r, column) is not None for r in results]
+    colors = iter(cmap(np.linspace(0, 1, sum(with_condition))))
+    return [next(colors) if w else color_without for w in with_condition]
+
+
+def check_same_as_paper(calc, reference_path, conditions):
+    """Recompute (recompute=True: the caches are not used) one X-line and its map with the paper parameters
+    (PAPER_PARAMETERS) and print whether they are the same as the paper file `reference_path` (a
+    DeltaVz_cla*_tilt*.pkl of maps_and_xline.ipynb, computed on the same dataset with the same conditions).
+    conditions: [(column, centre, width), ...], degrees. Needs the dataset. Returns the result and the reference."""
+    p = {k: PAPER_PARAMETERS[k] for k in COMPUTATION_PARAMETERS}
+    res = calc.get(conditions, with_map=True, recompute=True, **p)
+    ref = pd.read_pickle(reference_path)
+    print('same X-line as the paper:', np.array_equal(res['Yxline'], np.asarray(ref['Yxline'], float)) and
+          np.array_equal(res['Zxline'], np.asarray(ref['Zxline'], float)))
+    print('max |difference| of the Delta Vz map:', np.nanmax(abs(res['DeltaVz'] - ref['DeltaVz'])),
+          '| same NaN pattern:', np.array_equal(np.isnan(res['DeltaVz']), np.isnan(ref['DeltaVz'])))
+    return res, ref
+
+
 def plot_xlines_3d(results, colors=None, labels=None, main_part_only=True, max_gap=2., map_of=None, smoothing=3):
     """3D view (plotly) of X-lines on the magnetopause surface of the maps (Shue model, X > 0).
     results: list of results of XlineCalculator.get. map_of: one result with its DeltaVz, shown in colour on the
@@ -495,7 +686,12 @@ def plot_xlines_3d(results, colors=None, labels=None, main_part_only=True, max_g
 
 
 def describe_conditions(conditions):
-    return ', '.join(f'{c}={centre:g}±{width:g}' + ('°' if c in ANGLE_COLUMNS else '') for c, centre, width in conditions)
+    """One-line description of conditions [(column, centre, width), ...]. Without a condition on the tilt, says
+    'all tilts': these X-lines take all the tilts together, which is a choice, not a missing value."""
+    text = ', '.join(f'{c}={centre:g}±{width:g}' + ('°' if c in ANGLE_COLUMNS else '') for c, centre, width in conditions)
+    if not any(c == 'tilt' for c, _, _ in conditions):
+        text += ', all tilts'
+    return text
 
 
 def describe(res):

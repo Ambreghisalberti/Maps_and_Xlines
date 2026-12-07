@@ -1,6 +1,6 @@
 """Widgets of notebooks/interactive_xlines.ipynb (section 2: interactive X-lines).
 
-Moved out of the notebook cell written by tools/make_nb07.py (same code; the callbacks that use the widgets, the
+Moved out of the notebook cell written by tools/make_interactive_xlines.py (same code; the callbacks that use the widgets, the
 state and the calculator are nested in build_xline_ui, and the functions that only read the widgets take them as
 argument). Needs ipywidgets, and plotly for the 3D view.
 """
