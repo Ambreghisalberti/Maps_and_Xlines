@@ -1,9 +1,15 @@
 """Delta Vz maps and X-lines for any set of conditions, with a cache of the results.
 
-NEW code (not copied from the original notebooks). It only chains the functions used for the paper
-(blxline.maps: prepare_data, get_weights_gaussian, knn_weighted_feature_map, make_mp_grid,
-find_stagnation_line, gaussian_filter_nan_1d), exactly as in FinalMapsPaper cells 628/629, so that with the
-paper parameters it gives the same maps and X-lines.
+Steps of the computation (compute_xline), with the functions of blxline.maps:
+  1. prepare_data: read the map dataset; only the external part of the boundary layer is kept
+     (uniform_depthonly_spectro > lower_depth, 0.83 in the paper);
+  2. get_weights_gaussian: select the points around the chosen conditions and weight them by a gaussian of their
+     distance to the centre (points beyond the width are removed);
+  3. knn_weighted_feature_map: Delta Vz = Vz - Vz_MSH on each point of a grid of the magnetopause (make_mp_grid),
+     mean of its K nearest data points; grid points where the data are too sparse are left empty (NaN);
+  4. find_stagnation_line: the map is smoothed (sigma_map) and the X-line is its Delta Vz = 0 contour where the
+     flow diverges; gaussian_filter_nan_1d then smooths Z along the line (sigma_line).
+With the paper parameters (PAPER_PARAMETERS) it gives the maps and X-lines of maps_and_xline.ipynb.
 
 Cache. Every result has a key made from
   - the fingerprint of the dataset file (sha256 of its content),
@@ -39,8 +45,8 @@ SHARED_CACHE_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(
 # Columns stored in radians in the map dataset: their centres and widths are given in degrees by the user.
 ANGLE_COLUMNS = ('omni_CLA', 'omni_COA', 'tilt')
 
-# Parameters of the computation, with the values used for the paper (FinalMapsPaper cell 628: CLA and tilt maps;
-# cell 629: CLA-only maps use k_neighbors=2000).
+# Parameters of the computation, with the values used for the paper (k_neighbors=1000 for clock angle and tilt
+# slices; the clock-angle-only slices, which contain more points, use k_neighbors=2000).
 #   sigma_map: smoothing (in grid cells) of the Delta Vz map before looking for its Delta Vz = 0 contour
 #              (argument `sigma` of find_stagnation_line).
 #   sigma_line: smoothing (in points) of the Z coordinate along the line found.
@@ -70,7 +76,8 @@ def dataset_fingerprint(path, cache_dir):
 
 
 def load_map_dataset(path, lower_depth=0.83, symetry_cla=True, symetry_coa=True):
-    """Read the map dataset and prepare it as for the paper (prepare_data + depth selection, cell 628)."""
+    """Read the map dataset and prepare it as for the paper: prepare_data, then only the external part of the
+    boundary layer (uniform_depthonly_spectro > lower_depth)."""
     df = prepare_data(pd.read_pickle(path), lower_depth=lower_depth, symetry_cla=symetry_cla, symetry_coa=symetry_coa)
     df = df[df.uniform_depthonly_spectro.values > lower_depth]
     return df
@@ -151,7 +158,7 @@ def slice_mean(temp, column, center=None):
 
 def compute_xline(df, conditions, k_neighbors=1000, max_distance_barycenter=1.5, median_distance=3, N_grid=100,
                   sigma_map=7, sigma_line=1, degrees=True, grid=None):
-    """Delta Vz map and X-line for the given conditions (same steps as FinalMapsPaper cells 628/629).
+    """Delta Vz map and X-line for the given conditions (steps in the docstring of this module).
 
     conditions: list of (column, centre, width). Angles (omni_CLA, omni_COA, tilt) in degrees, or in radians
         with degrees=False. Example: [('omni_CLA', 150, 30), ('tilt', 0, 10)].
@@ -182,11 +189,11 @@ def compute_xline(df, conditions, k_neighbors=1000, max_distance_barycenter=1.5,
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# X-lines of the paper (maps_and_xline.ipynb). Angles of the slices: in degrees for the grids saved for step 6
-# (as in FinalMapsPaper cells 628/629), in radians for the figures (as in cells 303/286/292).
+# X-lines of the paper (maps_and_xline.ipynb). Angles of the slices: in degrees for the grids saved for step 6,
+# in radians for the figures.
 # ----------------------------------------------------------------------------------------------------------------
-# Grid of the X-lines saved for the parametric study (step 6), in degrees, as in the paper (FinalMapsPaper cells
-# 628/629): clock angles from 120 to 180 deg (southward IMF), tilts from -30 to 30 deg, every 5 deg.
+# Grid of the X-lines saved for the parametric study (step 6), in degrees: clock angles from 120 to 180 deg
+# (southward IMF), tilts from -30 to 30 deg, every 5 deg.
 CLA_GRID_DEG = [120, 125, 130, 135, 140, 145, 150, 155, 160, 165, 170, 175, 180]
 TILT_GRID_DEG = [-30, -25, -20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30]
 
@@ -195,20 +202,19 @@ def xline_record(res, **slice_description):
     """Content of a saved X-line file (DeltaVz_cla*.pkl, DeltaVz_cla*_tilt*.pkl), read by parametric_study.ipynb.
 
     res: output of compute_xline. slice_description: centres and widths of the slice, in the order of the keys of
-    the file (CLA and tilt in degrees, std_CLA and std_tilt in radians, as in the files of the paper).
-    Yxline is saved as a list (as in the original files), Zxline as an array.
+    the file (CLA and tilt in degrees, std_CLA and std_tilt in radians).
+    Yxline is saved as a list, Zxline as an array (the format read by parametric_study.ipynb).
     """
     return {**slice_description, 'DeltaVz': res['DeltaVz'], 'Yxline': list(res['Yxline']), 'Zxline': res['Zxline']}
 
 
 def save_cla_xlines(df, grid, out_dir, *, clas_deg, std_cla_deg, k_neighbors):
-    """Delta Vz map and X-line of each clock angle slice (no tilt slice), saved to {out_dir}/DeltaVz_cla{cla}.pkl
-    (FinalMapsPaper cell 629).
+    """Delta Vz map and X-line of each clock angle slice (no tilt slice), saved to {out_dir}/DeltaVz_cla{cla}.pkl.
 
     df: map dataset (prepare_data). grid: (Xmp, Ymp, Zmp) of make_mp_grid(N_grid=100, coord='cartesian').
     clas_deg: centres of the slices (degrees); std_cla_deg: width of the slices (degrees).
-    k_neighbors: number of neighbours of each grid point. Paper: 2000 (FinalMapsPaper cell 629). These slices have
-        no tilt condition, so they contain more points than the clock angle and tilt slices (1000, cell 628).
+    k_neighbors: number of neighbours of each grid point. Paper: 2000. These slices have no tilt condition, so they
+        contain more points than the clock angle and tilt slices (1000).
     The other parameters of compute_xline keep their default (paper) values.
     """
     std_cla = std_cla_deg/180*np.pi  # radians, saved in the file
@@ -221,7 +227,7 @@ def save_cla_xlines(df, grid, out_dir, *, clas_deg, std_cla_deg, k_neighbors):
 
 def save_cla_tilt_xlines(df, grid, out_dir, *, clas_deg, tilts_deg, std_cla_deg, std_tilt_deg, k_neighbors):
     """Delta Vz map and X-line of each (clock angle, dipole tilt) slice, saved to
-    {out_dir}/DeltaVz_cla{cla}_tilt{tilt}.pkl (FinalMapsPaper cell 628). Inputs of parametric_study.ipynb.
+    {out_dir}/DeltaVz_cla{cla}_tilt{tilt}.pkl. Inputs of parametric_study.ipynb.
 
     clas_deg, tilts_deg: centres of the slices (degrees); std_cla_deg, std_tilt_deg: widths (degrees).
     k_neighbors: number of neighbours of each grid point (paper: 1000).
@@ -239,7 +245,7 @@ def save_cla_tilt_xlines(df, grid, out_dir, *, clas_deg, tilts_deg, std_cla_deg,
 
 
 def xlines_and_slice_means(df, slices, mean_column, *, k_neighbors, grid):
-    """X-line of each slice, and the weighted mean of `mean_column` in it (FinalMapsPaper cell 303).
+    """X-line of each slice, and the weighted mean of `mean_column` in it (figure of the X-line rotation and shift).
 
     slices: list of conditions (list of (column, centre, width), angles in RADIANS), one per slice.
     mean_column: column averaged (slice_mean), e.g. 'omni_CLA' or 'tilt'; its centre in the conditions is used to
@@ -258,8 +264,7 @@ def xlines_and_slice_means(df, slices, mean_column, *, k_neighbors, grid):
 
 
 def xlines_on_cla_tilt_table(df, grid, *, clas_deg, tilts_deg, std_cla_deg, std_tilt_deg, k_neighbors, sigma_line):
-    """Delta Vz maps and X-lines of a table of (clock angle, tilt) slices (comparison with the models, FinalMapsPaper
-    cell 630).
+    """Delta Vz maps and X-lines of a table of (clock angle, tilt) slices (figure of the comparison with the models).
 
     clas_deg, tilts_deg: centres of the slices (degrees); std_cla_deg, std_tilt_deg: widths (degrees).
     k_neighbors, sigma_line: as in compute_xline (paper figure: 1000 and 0, the line being smoothed only for the
@@ -488,8 +493,9 @@ class XlineCalculator:
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# keep_main_part: copied verbatim from FinalMapsPaper.ipynb cell 632 (same code as Article3.ipynb cell 2).
-# Imported by the notebooks maps_and_xline and parametric_study.
+# Main part of a line. The Delta Vz = 0 contour often has small isolated pieces (noise at high latitude, or a
+# second contour): they are removed before the figures and the rates, keeping the largest piece of the line.
+# Used by the notebooks maps_and_xline and parametric_study.
 # ----------------------------------------------------------------------------------------------------------------
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components

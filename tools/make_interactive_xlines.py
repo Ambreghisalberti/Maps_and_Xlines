@@ -42,8 +42,8 @@ md(r"""
 
 `DATASET`: the map dataset of the paper, `BL_dataset_multisat_limited.pkl` (1.1 GB), published on Zenodo
 ([10.5281/zenodo.20312678](https://doi.org/10.5281/zenodo.20312678)). Set `DOWNLOAD = True` to download it into `OUT`
-(the folder `data/` of the repo outside kaa). Without it, you can still look at all the saved X-lines, but not compute
-new ones. You can also use another map dataset (e.g. the output of `04_map_dataset.ipynb`): the saved results of each
+(by default the folder `data/` of the repo). Without it, you can still look at all the saved X-lines, but not compute
+new ones. You can also use another map dataset (e.g. one built with BoundaryLayerDetection): the saved results of each
 dataset are kept apart.
 """)
 code(r"""
@@ -155,7 +155,7 @@ md(r"""
 
 With the paper parameters, the dataset of Zenodo gives exactly the X-lines and maps of the paper
 (`DeltaVz_cla*_tilt*.pkl`, `maps_and_xline.ipynb`; checked for the 182 X-lines of the paper grid). This cell
-recomputes one of them; it only runs where the paper files are available (kaa).
+recomputes one of them; it only runs where the X-line files of the paper are available.
 """)
 code(r"""
 reference = f'{MODEL_LINES}/DeltaVz_cla150_tilt0.pkl'

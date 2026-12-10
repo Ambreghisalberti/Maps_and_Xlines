@@ -259,3 +259,14 @@ X-lines without a condition on the tilt take all the tilts together (widget: unt
 - `tools/space_python.sh`: finds the kernel when options come between `python` and `-m ipykernel_launcher`, and runs
   the command in the JupyterHub container with `podman exec` when `/proc/<pid>/root` cannot be read (passing on
   `BLXLINE_*`, `FIGDIR`, `PLOTLY_RENDERER`; e.g. `PLOTLY_RENDERER=json` so that plotly does not try to open a browser).
+
+## Documentation for new users (December 2026, no change of code)
+- `README.md` rewritten for people who do not know the code (what the repo does, pipeline from step 5, computation of
+  a map and its X-line, installation, data, quick start, structure, tests).
+- Markdown cells of the notebooks: introductions rewritten; the French notes of `parametric_study.ipynb` translated
+  (same content); two references to images that were never copied into the notebook replaced by text.
+- Comments of the notebook code cells and docstrings/comments of `blxline/xlines.py`, `parametric.py`,
+  `xline_figures.py`, `interactive.py`: references to the original notebooks and to the refactoring (cell numbers,
+  "moved", "before: ...") replaced by explanations of the code. The `# [from <notebook>, cell N]` first lines are
+  kept (used by this file and by `tools/run_nb.py --skip`). Checked: the code cells are identical apart from their
+  comments, and the Python modules have the same syntax tree apart from their docstrings.

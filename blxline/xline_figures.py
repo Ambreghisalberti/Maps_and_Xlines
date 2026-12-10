@@ -1,8 +1,6 @@
 """Plotting helpers of the figures of maps_and_xline.ipynb and parametric_study.ipynb (Delta Vz maps and X-lines in
 the (Y, Z) plane).
 
-The code was moved out of the notebook cells (FinalMapsPaper cells 303, 286, 292, 630; Article3 cells 5, 6, 7, 9,
-32) with the same plotting calls, in the same order, so that the figures are unchanged.
 Conventions: Y, Z in Earth radii (Y and Z of the magnetopause grid of make_mp_grid), Delta Vz in km/s,
 angles in radians unless the name ends with _deg.
 """
@@ -38,11 +36,11 @@ def layout_yz_axes(fig, axes, earth_env_first=False):
     environment of spok seen from the Sun at X = 0 (Shue 1998 magnetopause, Jelinek 2012 bow shock).
     axes: iterable of the axes of fig.
 
-    earth_env_first: order of the two steps, kept as in the original notebooks because it changes the figure:
-    spok's layout_earth_env sets the limits to +-16 Re and calls plt.tight_layout().
-      False (FinalMapsPaper figures, maps_and_xline.ipynb): limits and axes first, then layout_earth_env, so the
-            panels end with limits +-16 Re;
-      True (Article3 figures, parametric_study.ipynb): layout_earth_env first, then limits +-17 Re and the axes.
+    earth_env_first: order of the two steps, which changes the figure: spok's layout_earth_env sets the limits to
+    +-16 Re and calls plt.tight_layout().
+      False (figures of maps_and_xline.ipynb): limits and axes first, then layout_earth_env, so the panels end with
+            limits +-16 Re;
+      True (figures of parametric_study.ipynb): layout_earth_env first, then limits +-17 Re and the axes.
     """
     msh = Magnetosheath(magnetopause='mp_shue1998', bow_shock='bs_jelinek2012')
     for a in axes:
@@ -90,10 +88,10 @@ def add_column_colorbar(fig, ax_bottom, im, label):
 def make_map_row_figure(n_maps, wspace):
     """Figure with one row of n_maps panels.
     No colorbar: each map is drawn with its own colour scale (max |Delta Vz| of the map, to see its structure), so a
-    single colorbar would be wrong for all panels but one (before: the colorbar of the last panel).
+    single colorbar would be wrong for all panels but one.
     wspace: space between the panels (0.05 for the clock angle maps, 0.01 for the tilt maps, as in the paper).
     Returns fig and the array of the n_maps axes."""
-    fig = plt.figure(figsize=((n_maps + 1) * 2.2, 2.5))  # width of the paper figure (with its colorbar): titles apart
+    fig = plt.figure(figsize=((n_maps + 1) * 2.2, 2.5))  # wide enough for the panel titles not to overlap
     gs = fig.add_gridspec(1, n_maps, wspace=wspace)
     ax = np.array([fig.add_subplot(gs[0, i]) for i in range(n_maps)])
     return fig, ax
@@ -146,7 +144,7 @@ def scatter_xlines(ax, ys, zs, labels):
 
 
 def plot_xline_families(ys_cla, zs_cla, labels_cla, ys_tilt, zs_tilt, labels_tilt):
-    """Two panels: X-lines for several clock angles (left) and for several tilts (right) (FinalMapsPaper cell 303).
+    """Two panels: X-lines for several clock angles (left) and for several tilts (right).
     Returns fig, ax."""
     fig, ax = plt.subplots(ncols=2)
     scatter_xlines(ax[0], ys_cla, zs_cla, labels_cla)
@@ -168,7 +166,7 @@ def plot_xlines_figure(ys, zs, labels, max_abs_z=9):
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# Comparison with the models (comparison_models_jgr3.png, FinalMapsPaper cell 630)
+# Comparison with the models (figure comparison_models_jgr3.png)
 # ----------------------------------------------------------------------------------------------------------------
 def read_model_xlines(model_dir, cla, tilt):
     """X-lines of the models for this clock angle and tilt (degrees, integers), from the frozen files of model_dir:
@@ -230,7 +228,7 @@ def common_vmax_per_column(maps):
     """Top of the colour scale of each clock angle column of the comparison figure: max |Delta Vz| over the maps of
     the column (maps[i_cla][j_tilt]), so that the maps of a column share the same scale and one colorbar.
     Computed on the maps as they are drawn, i.e. smoothed for display (MAP_DISPLAY_SIGMA): the raw maps have higher
-    peaks, which would leave the top of the scale unused (before: computed on the raw maps)."""
+    peaks, which would leave the top of the scale unused."""
     vmax = np.zeros(len(maps))
     for i, maps_of_column in enumerate(maps):
         vmax[i] = max(np.nanmax(abs(gaussian_filter_nan_datas(mappy, MAP_DISPLAY_SIGMA))) for mappy in maps_of_column)
@@ -245,10 +243,9 @@ def plot_comparison_with_models(ys, zs, maps, grid, model_dir, *, clas_deg, tilt
     ys, zs, maps: output of blxline.xlines.xlines_on_cla_tilt_table, indexed [i_cla][j_tilt].
     clas_deg, tilts_deg: centres of the slices (degrees, integers: used in the model file names).
     std_cla_deg, std_tilt_deg: widths of the slices (degrees), for the sectors and the row/column titles.
-    vmax: None: each map with its own colour scale (first pass of the original cell), and no colorbar, since no single
-        scale applies to several panels. Else array of the top of the scale of each clock angle column
-        (common_vmax_per_column, second pass), with one colorbar under each column. (Before: one colorbar per tilt
-        row, with the scale of the last panel of the row, which was wrong for the other panels.)
+    vmax: None: each map with its own colour scale (to see the structure of each map), and no colorbar, since no
+        single scale applies to several panels. Else array of the top of the scale of each clock angle column
+        (common_vmax_per_column), with one colorbar under each column.
     Returns fig.
     """
     Xmp, Ymp, Zmp = grid
@@ -305,7 +302,7 @@ def plot_comparison_with_models(ys, zs, maps, grid, model_dir, *, clas_deg, tilt
 
 
 # ----------------------------------------------------------------------------------------------------------------
-# X-lines on the (clock angle, tilt) grid of the paper (parametric_study.ipynb, Article3 cells 5, 6, 7, 9, 32)
+# X-lines on the (clock angle, tilt) grid of the paper (parametric_study.ipynb)
 # ----------------------------------------------------------------------------------------------------------------
 # Symbols of the legends and titles: IMF clock angle and dipole tilt
 CLA_SYMBOL = r'$\theta_{cl}$'
@@ -324,11 +321,11 @@ def plot_xlines_grid(read_xline, clas, tilts, *, one_panel_per, scatter, ncols, 
     """One panel per clock angle (one curve per tilt), or one panel per tilt (one curve per clock angle).
 
     read_xline: function (cla, tilt) -> (y, z) in Re (blxline.parametric.bl_xline_reader or model_xline_reader).
-    clas, tilts: degrees. one_panel_per: 'cla' (Article3 cells 5, 6, 7) or 'tilt' (cell 9).
+    clas, tilts: degrees. one_panel_per: 'cla' or 'tilt'.
     scatter: True: points (s=3; the BL X-lines are made of several contours put end to end, which plot would join by
-        straight segments, see the markdown under cell 9); False: lines (plt.plot).
-    The frame of each panel is set right after its curves (layout_yz_axes with earth_env_first=True, as in Article3)
-    and before its title: this order is kept because spok calls plt.tight_layout() at each panel.
+        straight segments); False: lines (plt.plot).
+    The frame of each panel is set right after its curves (layout_yz_axes with earth_env_first=True) and before its
+    title: this order matters because spok calls plt.tight_layout() at each panel.
     Returns fig, ax.
     """
     if one_panel_per == 'cla':
@@ -354,9 +351,9 @@ def plot_xlines_grid(read_xline, clas, tilts, *, one_panel_per, scatter, ncols, 
 
 
 def plot_bl_and_models_grid(read_bl, read_dxl, read_mrl, clas, tilts, *, ncols, panel_size):
-    """One panel per (tilt, clock angle) (Article3 cell 32, rows of tilts): BL X-line (points, s=3, see
+    """One panel per (tilt, clock angle) (one row of panels per tilt): BL X-line (points, s=3, see
     plot_xlines_grid) and DXL, MRL model X-lines (lines). read_*: functions (cla, tilt) -> (y, z) in Re.
-    Here the title is set before the frame (order of the original cell). Returns fig, ax."""
+    Here the title is set before the frame. Returns fig, ax."""
     fig, ax = panel_grid(len(tilts)*len(clas), ncols, panel_size)
     count = 0
     for tilt in tilts:

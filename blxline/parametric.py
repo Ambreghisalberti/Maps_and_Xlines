@@ -1,10 +1,10 @@
 """Rotation rate of the X-line with the IMF clock angle and shift rate with the dipole tilt.
 
-Functions from Article3.ipynb (cell 16: find_rate_rotation; cell 26: find_rate_shift,
-find_rate_shift_average), used by notebooks/parametric_study.ipynb. Docstrings added; unused code and arguments
-removed (same results); corner cases fixed (NaN in Y, integer Z, tilts without points near y0).
-The readers of the X-line files and the loops over the (clock angle, tilt) grid (Article3 cells 17-29) were moved
-here from the notebook cells, with the same operations in the same order.
+Used by notebooks/parametric_study.ipynb (step 6), for the BL X-lines (step 5) and the model X-lines:
+  - rotation rate: angle of the X-line in the Y-Z plane as a function of the IMF clock angle (find_rate_rotation);
+    for the bisector of the two fields at the subsolar point it would be 0.5 deg per deg of clock angle;
+  - shift rate: north-south (Z) shift of the X-line as a function of the dipole tilt (find_rate_shift,
+    find_rate_shift_average).
 Positions are the Y, Z coordinates of the X-line points (Earth radii), angles in degrees.
 """
 from scipy.ndimage import gaussian_filter
@@ -40,8 +40,8 @@ def model_xline_path(model_dir, model, cla, tilt, coa=None):
 def bl_xline_reader(xline_dir, max_gap):
     """Function read(cla, tilt) -> (y, z) giving the BL X-line of bl_xline_path(xline_dir, cla, tilt) (Re), reduced
     to its main piece (keep_main_part with this max_gap, in Re).
-    max_gap: 3 Re for the rates and most figures of Article3 (the X-lines of the CLA and tilt slices have holes of
-    more than 2 Re that should not cut the line); 2 Re (default of keep_main_part) in the first figure (cell 5)."""
+    max_gap: 3 Re for the rates and most figures of parametric_study (the X-lines of the CLA and tilt slices have
+    holes of more than 2 Re that should not cut the line); 2 Re (default of keep_main_part) in its first figure."""
     def read(cla, tilt=None):
         res = pd.read_pickle(bl_xline_path(xline_dir, cla, tilt))
         return keep_main_part(res['Yxline'], res['Zxline'], max_gap=max_gap)
@@ -50,7 +50,7 @@ def bl_xline_reader(xline_dir, max_gap):
 
 def model_xline_reader(model_dir, model):
     """Function read(cla, tilt) -> (y, z) giving the X-line of a model (Re) as saved (columns 'y', 'z', not
-    converted). model: 'DXL' (cone angle 75 deg, the value used in Article3) or 'MRL'."""
+    converted). model: 'DXL' (computed for an IMF cone angle of 75 deg, the value used in the paper) or 'MRL'."""
     coa = 75 if model == 'DXL' else None
 
     def read(cla, tilt):
@@ -78,8 +78,8 @@ def read_xline_family(read_xline, clas, tilts):
 # ----------------------------------------------------------------------------------------------------------------
 def rotation_rate_per_tilt(read_xline, clas, tilts, print_progress):
     """Rotation rate of the X-line with the clock angle (find_rate_rotation, over all clas) for each tilt
-    (Article3 cells 17, 20, 22). clas: numpy array (deg). print_progress: print 'Done for tilt=...' after each tilt
-    (as in cell 20, for the slow reading of the DXL files).
+    clas: numpy array (deg). print_progress: print 'Done for tilt=...' after each tilt (useful for the DXL files,
+    which are slow to read).
     Returns two lists (one value per tilt): rates and their stderr (deg of rotation per deg of clock angle)."""
     values, stds = [], []
     for tilt in tilts:
@@ -93,7 +93,7 @@ def rotation_rate_per_tilt(read_xline, clas, tilts, print_progress):
 
 
 def shift_rates_per_cla(read_xline, clas, tilts):
-    """Shift rates of the X-line with the tilt (over all tilts) for each clock angle (Article3 cells 27, 28, 29):
+    """Shift rates of the X-line with the tilt (over all tilts) for each clock angle:
     at Y = 0 Re, at Y = 4 Re (find_rate_shift) and averaged over -10 <= Y <= 10 Re (find_rate_shift_average).
     tilts: numpy array (deg).
     Returns six lists (one value per clock angle, Re per deg): values0, stds0, values4, stds4, values_avg,
@@ -116,7 +116,7 @@ def shift_rates_per_cla(read_xline, clas, tilts):
 
 
 def plot_shift_rates(clas, rates):
-    """Three panels (Article3 cell 30): shift rate vs clock angle at Y = 0 Re, at Y = 4 Re and averaged over Y, with
+    """Three panels: shift rate vs clock angle at Y = 0 Re, at Y = 4 Re and averaged over Y, with
     error bars, one curve per X-line kind. rates: dict {label: output of shift_rates_per_cla}, in the order of the
     curves (BL, DXL, MRL). Returns fig, ax."""
     fig, ax = plt.subplots(ncols=3, figsize=(15, 5))
@@ -201,7 +201,7 @@ def _fit_without_nan(tilts, shifts):
 
 def _shifts_at(ys, zs, y0, n_lines):
     """Z position (Re) of each of the first n_lines X-lines at Y = y0: median Z of its points with |Y - y0| < 0.5 Re
-    (a band of 1 Re around y0, value of Article3 cell 26). NaN for a line without such points."""
+    (a band of 1 Re around y0). NaN for a line without such points."""
     shifts = []
     for i in range(n_lines):
         y,z=ys[i], zs[i]
