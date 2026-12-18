@@ -9,6 +9,10 @@ Writes, for each dataset of xline_cache/datasets.json (folder named by the first
   webapp/data/<fp>/lines.json        all the X-lines of this dataset (rounded to 1e-3 Re: for display only)
   webapp/data/<fp>/maps/<key>.bin.gz Delta Vz maps smoothed for display as in plot_xline (sigma 3), int16 in 0.1 km/s,
                                      -32768 for NaN, gzip
+A map already in webapp/data (added by an earlier run, possibly by someone else) is kept and used when it is not
+found in the --maps folders.
+When the same conditions and parameters were computed with several versions of the code (XLINE_CODE_VERSION), only
+the X-line of the latest version is shown.
 """
 import argparse, glob, gzip, json, os, sys
 import numpy as np
@@ -25,10 +29,20 @@ a = ap.parse_args()
 datasets = json.load(open(os.path.join(SHARED_CACHE_DIR, 'datasets.json')))
 lines = {fp[:12]: [] for fp in datasets}
 n_maps = 0
-for f in sorted(glob.glob(os.path.join(SHARED_CACHE_DIR, 'lines', '*.json'))):
-    r = json.load(open(f))
+records = [json.load(open(f)) for f in sorted(glob.glob(os.path.join(SHARED_CACHE_DIR, 'lines', '*.json')))]
+
+
+def same_request(r):
+    """Dataset, conditions and parameters of a result: equal for two versions of the code computing the same X-line."""
+    return json.dumps([r['dataset_fingerprint'], sorted(r['conditions']), r['parameters']], sort_keys=True)
+
+
+latest = {}
+for r in records:
+    latest[same_request(r)] = max(latest.get(same_request(r), -1), r.get('code_version', 0))
+for r in records:
     fp = r['dataset_fingerprint'][:12]
-    if fp not in lines:
+    if fp not in lines or r.get('code_version', 0) < latest[same_request(r)]:
         continue
     key = r['key']
     rnd = lambda v: None if v is None else round(v, 3)
@@ -36,7 +50,7 @@ for f in sorted(glob.glob(os.path.join(SHARED_CACHE_DIR, 'lines', '*.json'))):
              'parameters': {k: r['parameters'][k] for k in ['k_neighbors', 'max_distance_barycenter', 'median_distance',
                                                             'N_grid', 'sigma_map', 'sigma_line']},
              'n_points': r['n_points'], 'y': [rnd(v) for v in r['Yxline']], 'z': [rnd(v) for v in r['Zxline']],
-             'has_map': False}
+             'code_version': r.get('code_version'), 'has_map': False}
     for d in a.maps:
         p = os.path.join(d, 'maps', f'{key}.npz')
         if os.path.exists(p):
@@ -48,6 +62,9 @@ for f in sorted(glob.glob(os.path.join(SHARED_CACHE_DIR, 'lines', '*.json'))):
             entry['has_map'] = True
             n_maps += 1
             break
+    if not entry['has_map'] and os.path.exists(os.path.join(a.out, fp, 'maps', f'{key}.bin.gz')):
+        entry['has_map'] = True  # map written by an earlier run
+        n_maps += 1
     lines[fp].append(entry)
 
 os.makedirs(a.out, exist_ok=True)

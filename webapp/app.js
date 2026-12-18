@@ -134,6 +134,10 @@ function xOnMP(y, z) {
 // Plots
 // ------------------------------------------------------------------------------------------------------------
 const linspace = (a, b, n) => Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
+// Circle drawn on the Y-Z plot: intersection of the magnetopause and the terminator plane X = 0 (radius 15.2 Re)
+const CIRCLE_RADIUS = 15.2;
+const CIRCLE_THETA = linspace(0, 2 * Math.PI, 200);
+const circle = () => ({ y: CIRCLE_THETA.map((t) => CIRCLE_RADIUS * Math.cos(t)), z: CIRCLE_THETA.map((t) => CIRCLE_RADIUS * Math.sin(t)) });
 const darkLayout = {
   paper_bgcolor: '#161b22', plot_bgcolor: '#161b22', font: { color: '#e6edf3', size: 12 },
   margin: { l: 50, r: 10, t: 10, b: 40 }, showlegend: true,
@@ -163,6 +167,7 @@ async function draw() {
       try { map = await getMap(state.current); } catch (e) { $('map-status').textContent = `(${e.message})`; }
     } else $('map-status').textContent = '(no map saved for this X-line)';
   }
+  state.shown = { lines, labels, map };
   let vmax = 1;
   if (map) for (const row of map) for (const v of row) if (v !== null) vmax = Math.max(vmax, Math.abs(v));
 
@@ -170,8 +175,8 @@ async function draw() {
   const t2 = [];
   if (map) t2.push({ type: 'heatmap', x: Y, y: Z, z: map, colorscale: SEISMIC, zmin: -vmax, zmax: vmax, showlegend: false,
                      colorbar: { title: { text: 'ΔVz (km/s)', side: 'right' }, len: 0.8 }, hovertemplate: 'Y %{x:.1f}, Z %{y:.1f}: %{z:.0f} km/s<extra></extra>' });
-  const th = linspace(0, 2 * Math.PI, 200);
-  t2.push({ type: 'scatter', x: th.map((t) => 15.2 * Math.cos(t)), y: th.map((t) => 15.2 * Math.sin(t)), mode: 'lines',
+  const c = circle();
+  t2.push({ type: 'scatter', x: c.y, y: c.z, mode: 'lines',
             line: { color: '#9aa4ad', width: 1 }, hoverinfo: 'skip', showlegend: false });
   lines.forEach((l, i) => {
     const [y, z] = lineToPlot(l);
@@ -213,6 +218,82 @@ async function draw() {
     ? `<b>${describe(state.current)}</b> — ${state.current.n_points.toLocaleString()} points (after symmetries)` +
       (state.kept.length ? ` — ${state.kept.length} kept line(s)` : '')
     : (lines.length ? `${lines.length} kept line(s)` : 'No saved X-line for these conditions.');
+}
+
+// ------------------------------------------------------------------------------------------------------------
+// Downloads: the plots as PNG, and the lines shown as a Python pickle
+// ------------------------------------------------------------------------------------------------------------
+function saveFile(bytes, name, type) {
+  const url = URL.createObjectURL(new Blob([bytes], { type }));
+  const a = document.createElement('a');
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const stamp = () => new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '_');
+
+// Python pickle (protocol 2) of JSON-like values: null -> None, booleans, numbers (int if integer, else float),
+// strings, arrays -> lists, objects -> dicts, Float64Array -> list of floats (NaN for missing values).
+function toPickle(value) {
+  const out = [];
+  const enc = new TextEncoder();
+  const view = new DataView(new ArrayBuffer(8));
+  const put = (n) => { for (let i = 0; i < n; i++) out.push(view.getUint8(i)); };
+  const float = (v) => { out.push(0x47); view.setFloat64(0, v, false); put(8); };  // BINFLOAT, big-endian
+  const write = (v) => {
+    if (v === null || v === undefined) out.push(0x4e);  // NONE
+    else if (typeof v === 'boolean') out.push(v ? 0x88 : 0x89);  // NEWTRUE / NEWFALSE
+    else if (typeof v === 'number') {
+      if (Number.isInteger(v) && Math.abs(v) < 2 ** 31) { out.push(0x4a); view.setInt32(0, v, true); put(4); }  // BININT
+      else float(v);
+    } else if (typeof v === 'string') {
+      const b = enc.encode(v);
+      out.push(0x58); view.setUint32(0, b.length, true); put(4);  // BINUNICODE
+      for (const x of b) out.push(x);
+    } else if (v instanceof Float64Array || Array.isArray(v)) {
+      out.push(0x5d);  // EMPTY_LIST
+      if (v.length) { out.push(0x28); v.forEach((x) => (v instanceof Float64Array ? float(x) : write(x))); out.push(0x65); }  // MARK ... APPENDS
+    } else {
+      out.push(0x7d);  // EMPTY_DICT
+      const keys = Object.keys(v);
+      if (keys.length) { out.push(0x28); keys.forEach((k) => { write(k); write(v[k]); }); out.push(0x75); }  // MARK ... SETITEMS
+    }
+  };
+  out.push(0x80, 2);  // PROTO 2
+  write(value);
+  out.push(0x2e);  // STOP
+  return new Uint8Array(out);
+}
+
+const floats = (a) => Float64Array.from(a, (v) => (v === null ? NaN : v));
+
+function shownData() {
+  const { lines, labels, map } = state.shown || { lines: [], labels: [], map: null };
+  const N = state.index.grid.N_grid;
+  const c = circle();
+  return {
+    description: 'X-lines shown in the BL X-lines web app (https://ambreghisalberti.github.io/Maps_and_Xlines/). ' +
+      'Coordinates in Earth radii, Y and Z GSM, seen from the Sun.',
+    downloaded_on: new Date().toISOString(),
+    dataset: { label: state.dataset.label || state.dataset.file, file: state.dataset.file, fingerprint: state.dataset.fingerprint,
+               url: state.dataset.url || null },
+    main_part_only: $('main-part').checked,
+    max_gap: +$('max-gap').value,
+    lines: lines.map((l, i) => {
+      const [y, z] = lineToPlot(l);
+      return {
+        label: labels[i], description: describe(l), key: l.key,
+        conditions: l.conditions, parameters: l.parameters, n_points: l.n_points, code_version: l.code_version ?? null,
+        y: floats(y), z: floats(z),  // as drawn: main part if main_part_only, NaN between the separate contours
+        y_saved: floats(l.y), z_saved: floats(l.z),  // whole saved line (rounded to 1e-3 Re)
+      };
+    }),
+    terminator_circle: { radius: CIRCLE_RADIUS, y: floats(c.y), z: floats(c.z) },
+    delta_vz_map: map ? { description: 'Delta Vz map of the current line, smoothed for display (gaussian, sigma 3 cells), km/s, NaN where empty',
+                          y: floats(linspace(-15, 15, 2 * N)), z: floats(linspace(-15, 15, N)),
+                          delta_vz: map.map((row) => floats(row)) } : null,
+  };
 }
 
 // ------------------------------------------------------------------------------------------------------------
@@ -267,6 +348,9 @@ async function main() {
     $('show-map').addEventListener('change', draw);
     $('keep').addEventListener('click', () => { if (state.current && !state.kept.some((k) => k.key === state.current.key)) state.kept.push(state.current); draw(); });
     $('clear').addEventListener('click', () => { state.kept = []; draw(); });
+    $('png-2d').addEventListener('click', () => Plotly.downloadImage('plot-2d', { format: 'png', filename: `xlines_yz_${stamp()}`, scale: 2 }));
+    $('png-3d').addEventListener('click', () => Plotly.downloadImage('plot-3d', { format: 'png', filename: `xlines_3d_${stamp()}`, scale: 2 }));
+    $('pickle').addEventListener('click', () => saveFile(toPickle(shownData()), `xlines_${stamp()}.pkl`, 'application/octet-stream'));
     $('all-tilts-at-cla').addEventListener('click', () => {
       const cla = sliderValue('cla');
       state.kept = JSON.parse($('tilt').dataset.values).map((t) => gridLine(cla, t)).filter(Boolean);
